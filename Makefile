@@ -22,7 +22,7 @@
 # To use a pandoc based workflow, use 'make pandoc' instead of 'make'. i.e. `make pandoc build` or `make pandoc all`
 #
 
-.PHONY: all build run debug clean help pandoc
+.PHONY: all build run debug check clean help pandoc
 
 help:
 	    @echo "Makefile arguments:"
@@ -41,6 +41,7 @@ help:
 		@echo "Commands for debugging:"
 		@echo "forcebuild  - Builds image with --no-cache, to force a fresh rebuild"
 		@echo "debug       - 'run', but shows debugging output from LaTeX processing"
+		@echo "check       - 'run', then report undefined references, citations and unprocessed Markdown"
 		@echo "interactive - Builds image and runs container, opens a bash shell for interactive use"
 		@echo ""
 		@echo "Commands can be chained as needed:"
@@ -59,6 +60,10 @@ _image := omg/mdsa:${tag}
 _base := texlive/texlive
 _basetag := latest-small
 _baseimage := ${_base}:${_basetag}
+
+# pandoc/latex image tag for `make pandoc`. Override to pin a version, e.g.
+# make pandoc_tag=3.11-ubuntu pandoc build run
+pandoc_tag ?= latest-ubuntu
 
 # Optional: TeX Live package repository used by tlmgr during the image build,
 # e.g. make texlive_repository=https://mirrors.mit.edu/CTAN/systems/texlive/tlnet
@@ -82,13 +87,20 @@ _buildargs = --build-arg BASEIMAGE=${_baseimage} --build-arg TEXLIVE_REPOSITORY=
 	--build-arg MDSA_CORE_VERSION=$(call _version,mdsa-omg-core,core) \
 	${docker_build_opts}
 
+# Optional: use a local checkout of mdsa-omg-core instead of the one in the image,
+# e.g. to test core changes before they are published: make core=../mdsa-omg-core pandoc run
+core ?=
+# In GitHub Actions, the build reports problems as annotations on the changed lines
+_runargs = -v "${CURDIR}:/source" $(if ${core},-v "$(abspath ${core}):/app/mdsa-omg-core:ro") \
+	$(if ${GITHUB_ACTIONS},-e GITHUB_ACTIONS)
+
 # If you wish to use pandoc by default, set the above _suffix and _image to the values in the following
 # rule. Otherwise, `make pandoc <other commands>` will use pandoc as needed.
 pandoc:
 	$(eval _suffix := .pandoc)
 	$(eval _image := omg/mdsa${_suffix}:${tag})
 	$(eval _base := pandoc/latex)
-	$(eval _basetag := latest-ubuntu)
+	$(eval _basetag := ${pandoc_tag})
 	$(eval _baseimage := ${_base}:${_basetag})
 	@echo Using ${_image}
 
@@ -107,15 +119,19 @@ interactive:
 	@echo
 	@echo INTERACTIVE MODE - /app/launch.sh to invoke LaTeX processing, Ctrl-D to exit
 	@echo
-	@docker run -it -v "${CURDIR}:/source" ${_image}
+	@docker run -it ${_runargs} ${_image}
 
 run: build
 	@echo Building PDF
-	@docker run --rm -v "${CURDIR}:/source" ${_image}
+	@docker run --rm ${_runargs} ${_image}
+
+check: build
+	@echo Building and checking PDF
+	@docker run --rm ${_runargs} ${_image} check
 
 debug: build
 	@echo Debugging PDF run
-	docker run --rm -v "${CURDIR}:/source" ${_image} debug
+	docker run --rm ${_runargs} ${_image} debug
 
 clean:
 	@echo Removing image ${_image}

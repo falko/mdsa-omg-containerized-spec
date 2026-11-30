@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y \
   latexmk \
   python3-full \
   python3-pip \
+  inkscape \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
@@ -36,6 +37,7 @@ RUN tlmgr update --self
 RUN tlmgr install \
   appendix \
   changebar \
+  catchfile \
   changepage \
   courier \
   csquotes \
@@ -49,10 +51,13 @@ RUN tlmgr install \
   ragged2e \
   soul \
   svg \
+  tabularray \
+  ninecolors \
   times \
   titlesec \
   todonotes \
   transparent \
+  varwidth \
   xifthen \
   xstring
 
