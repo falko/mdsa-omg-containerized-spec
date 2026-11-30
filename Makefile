@@ -22,7 +22,7 @@
 # To use a pandoc based workflow, use 'make pandoc' instead of 'make'. i.e. `make pandoc build` or `make pandoc all`
 #
 
-.PHONY: all build run debug check clean help pandoc
+.PHONY: all build run debug check changebar clean help pandoc
 
 help:
 	    @echo "Makefile arguments:"
@@ -42,6 +42,7 @@ help:
 		@echo "forcebuild  - Builds image with --no-cache, to force a fresh rebuild"
 		@echo "debug       - 'run', but shows debugging output from LaTeX processing"
 		@echo "check       - 'run', then report undefined references, citations and unprocessed Markdown"
+		@echo "changebar   - change bar PDF: make changebar from=REVISION [to=REVISION]"
 		@echo "interactive - Builds image and runs container, opens a bash shell for interactive use"
 		@echo ""
 		@echo "Commands can be chained as needed:"
@@ -128,6 +129,14 @@ run: build
 check: build
 	@echo Building and checking PDF
 	@docker run --rm ${_runargs} ${_image} check
+
+# Change bar version: make changebar from=REVISION [to=REVISION] builds the PDF
+# with the suffix -changebar: the changes from REVISION to TO (default: the
+# working tree), each attributed to the issue key at the start of its commit
+# message ("DMN18-23: ..."), with a table of the applied issue resolutions
+changebar: build
+	@echo Building change bar PDF from ${from} to $(or ${to},the working tree)
+	@docker run --rm ${_runargs} ${_image} changebar from=${from} to=${to}
 
 debug: build
 	@echo Debugging PDF run
